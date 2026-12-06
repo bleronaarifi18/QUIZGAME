@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import {
   clearProgress,
   initialProgress,
@@ -7,7 +7,9 @@ import {
   saveProgress,
   GameKind,
   GameMode,
+  DailyRewardClaim,
 } from './progress';
+import { getDailyRewardStatus, makeDailyRewardClaim } from './dailyRewards';
 
 type ProgressContextValue = {
   progress: PlayerProgress;
@@ -18,24 +20,33 @@ type ProgressContextValue = {
   unlockDecoration: (decoration: string, cost: number) => boolean;
   resetProgress: () => Promise<void>;
   setGameMode: (mode: GameMode) => void;
+  claimDailyReward: (now: number) => DailyRewardClaim | null;
+  markOnboardingComplete: () => void;
+  reopenOnboarding: () => void;
 };
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
 
 export function ProgressProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<PlayerProgress>(initialProgress);
+  const progressRef = useRef<PlayerProgress>(initialProgress);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    loadProgress().then(setProgress).finally(() => setReady(true));
+    loadProgress()
+      .then((savedProgress) => {
+        progressRef.current = savedProgress;
+        setProgress(savedProgress);
+      })
+      .finally(() => setReady(true));
   }, []);
 
   const update = (change: (current: PlayerProgress) => PlayerProgress) => {
-    setProgress((current) => {
-      const next = change(current);
-      void saveProgress(next);
-      return next;
-    });
+    const next = change(progressRef.current);
+    if (next === progressRef.current) return;
+    progressRef.current = next;
+    setProgress(next);
+    void saveProgress(next);
   };
 
   const completeGame = (game: GameKind, score: number, stars: number, levelId?: string, dailyDate?: string) => {
@@ -81,13 +92,13 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   };
 
   const unlockPlant = (plant: string, cost: number) => {
-    if (progress.ownedPlants.includes(plant) || progress.xp < cost) return false;
+    if (progressRef.current.ownedPlants.includes(plant) || progressRef.current.xp < cost) return false;
     update((current) => ({ ...current, xp: current.xp - cost, ownedPlants: [...current.ownedPlants, plant] }));
     return true;
   };
 
   const unlockDecoration = (decoration: string, cost: number) => {
-    if (progress.ownedDecorations.includes(decoration) || progress.xp < cost) return false;
+    if (progressRef.current.ownedDecorations.includes(decoration) || progressRef.current.xp < cost) return false;
     update((current) => ({
       ...current,
       xp: current.xp - cost,
@@ -98,8 +109,33 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const resetProgress = async () => {
     await clearProgress();
-    setProgress(initialProgress);
+    const reset = { ...initialProgress, onboardingCompleted: progressRef.current.onboardingCompleted };
+    progressRef.current = reset;
+    setProgress(reset);
+    await saveProgress(reset);
   };
+
+  const claimDailyReward = (now: number) => {
+    let claimedReward: DailyRewardClaim | null = null;
+    update((current) => {
+      const status = getDailyRewardStatus(now, current.dailyRewardLastClaimAt, current.dailyRewardCycleDay);
+      if (!status.available || !Number.isFinite(now)) return current;
+
+      claimedReward = makeDailyRewardClaim(now, current.dailyRewardLastClaimAt, current.dailyRewardCycleDay);
+      return {
+        ...current,
+        xp: current.xp + claimedReward.xp,
+        dailyRewardLastClaimAt: claimedReward.claimedAt,
+        dailyRewardCycleDay: claimedReward.day,
+        dailyRewardClaimCount: current.dailyRewardClaimCount + 1,
+        dailyRewardHistory: [...current.dailyRewardHistory, claimedReward].slice(-90),
+      };
+    });
+    return claimedReward;
+  };
+
+  const markOnboardingComplete = () => update((current) => ({ ...current, onboardingCompleted: true }));
+  const reopenOnboarding = () => update((current) => ({ ...current, onboardingCompleted: false }));
 
   return (
     <ProgressContext.Provider value={{
@@ -111,6 +147,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       unlockDecoration,
       resetProgress,
       setGameMode: (gameMode: GameMode) => updateSettings({ gameMode }),
+      claimDailyReward,
+      markOnboardingComplete,
+      reopenOnboarding,
     }}>
       {children}
     </ProgressContext.Provider>

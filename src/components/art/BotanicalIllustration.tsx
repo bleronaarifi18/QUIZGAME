@@ -11,7 +11,11 @@ export type IllustrationKind =
   | 'mushroom'
   | 'crystal'
   | 'ladybug'
-  | 'bugAlt';
+  | 'bugAlt'
+  | 'butterfly'
+  | 'acorn'
+  | 'bee'
+  | 'tulip';
 
 type BotanicalIllustrationProps = {
   kind: IllustrationKind;
@@ -32,6 +36,10 @@ export default function BotanicalIllustration({ kind, size = 72, showBackdrop = 
     crystal: { fill: '#A17BE8', outline: '#805BC8' },
     ladybug: { fill: '#F4C65A', outline: '#D7A642' },
     bugAlt: { fill: '#F4C65A', outline: '#D7A642' },
+    butterfly: { fill: '#F7B8A9', outline: '#D97769' },
+    acorn: { fill: '#D6B07A', outline: '#9E7543' },
+    bee: { fill: '#F5D162', outline: '#C9982D' },
+    tulip: { fill: '#ECA7BA', outline: '#C96D85' },
   };
 
   if (kind === 'garden') {
@@ -90,6 +98,10 @@ export default function BotanicalIllustration({ kind, size = 72, showBackdrop = 
       {kind === 'crystal' && <Crystal />}
       {kind === 'ladybug' && <Ladybug alternate={false} />}
       {kind === 'bugAlt' && <Ladybug alternate />}
+      {kind === 'butterfly' && <Butterfly />}
+      {kind === 'acorn' && <Acorn />}
+      {kind === 'bee' && <Bee />}
+      {kind === 'tulip' && <Tulip />}
     </Svg>
   );
 }
@@ -227,6 +239,58 @@ function Ladybug({ alternate }: { alternate: boolean }) {
       <Path d="M44 27 L39 18 M56 27 L61 18" stroke="#43594A" strokeWidth="2" strokeLinecap="round" />
       <Circle cx="39" cy="18" r="2" fill="#43594A" />
       <Circle cx="61" cy="18" r="2" fill="#43594A" />
+    </>
+  );
+}
+
+function Butterfly() {
+  return (
+    <>
+      <Path d="M48 47 C36 22 15 23 18 43 C20 54 34 57 48 51Z" fill="#F06D83" stroke="#A94461" strokeWidth="2" />
+      <Path d="M52 47 C64 22 85 23 82 43 C80 54 66 57 52 51Z" fill="#F06D83" stroke="#A94461" strokeWidth="2" />
+      <Path d="M48 51 C34 48 27 60 34 70 C41 77 48 66 50 53Z" fill="#F3A34B" stroke="#B56A35" strokeWidth="2" />
+      <Path d="M52 51 C66 48 73 60 66 70 C59 77 52 66 50 53Z" fill="#F3A34B" stroke="#B56A35" strokeWidth="2" />
+      <Ellipse cx="50" cy="51" rx="4" ry="16" fill="#493B42" />
+      <Path d="M49 37 C43 29 43 25 45 22 M51 37 C57 29 57 25 55 22" fill="none" stroke="#493B42" strokeWidth="2.5" strokeLinecap="round" />
+      <Circle cx="30" cy="41" r="3" fill="#FFE9B4" /><Circle cx="70" cy="41" r="3" fill="#FFE9B4" />
+    </>
+  );
+}
+
+function Acorn() {
+  return (
+    <>
+      <Path d="M31 43 C32 35 39 31 50 31 C61 31 68 35 69 43 C76 50 72 70 59 79 C53 83 47 83 41 79 C28 70 24 50 31 43Z" fill="#C88A46" stroke="#80552F" strokeWidth="2" />
+      <Path d="M28 42 C29 29 38 23 50 23 C62 23 71 29 72 42 C62 47 38 47 28 42Z" fill="#79502F" stroke="#59391F" strokeWidth="2" />
+      <Path d="M50 24 C48 17 52 14 58 14" fill="none" stroke="#59391F" strokeWidth="4" strokeLinecap="round" />
+      <Path d="M36 42 L39 34 M45 43 L47 32 M55 43 L57 32 M64 42 L67 35" stroke="#A77542" strokeWidth="2" strokeLinecap="round" />
+      <Path d="M42 55 C39 63 43 70 48 73" fill="none" stroke="#E2B16F" strokeWidth="3" strokeLinecap="round" />
+    </>
+  );
+}
+
+function Bee() {
+  return (
+    <>
+      <Ellipse cx="40" cy="37" rx="11" ry="8" fill="#DDF5F1" stroke="#679C91" strokeWidth="2" transform="rotate(-25 40 37)" />
+      <Ellipse cx="61" cy="37" rx="11" ry="8" fill="#DDF5F1" stroke="#679C91" strokeWidth="2" transform="rotate(25 61 37)" />
+      <Ellipse cx="50" cy="54" rx="20" ry="15" fill="#F5C638" stroke="#80552F" strokeWidth="2" />
+      <Path d="M43 41 C38 48 38 61 43 67 M55 40 C60 48 61 60 56 68" fill="none" stroke="#493B2E" strokeWidth="5" />
+      <Circle cx="50" cy="33" r="10" fill="#493B2E" />
+      <Circle cx="47" cy="32" r="1.8" fill="#FFF4D6" /><Circle cx="53" cy="32" r="1.8" fill="#FFF4D6" />
+      <Path d="M47 24 L43 19 M53 24 L57 19 M50 69 L50 76" stroke="#493B2E" strokeWidth="2.5" strokeLinecap="round" />
+    </>
+  );
+}
+
+function Tulip() {
+  return (
+    <>
+      <Path d="M50 47 L50 84" stroke="#33874C" strokeWidth="6" strokeLinecap="round" />
+      <Path d="M49 73 C31 57 22 68 31 78 C37 83 44 79 49 73Z" fill="#278747" stroke="#1E6E3A" strokeWidth="2" />
+      <Path d="M51 78 C65 62 77 68 69 79 C64 84 57 82 51 78Z" fill="#48A84F" stroke="#287B3D" strokeWidth="2" />
+      <Path d="M31 47 C29 34 36 24 44 20 C45 30 48 33 50 34 C53 30 56 25 57 20 C66 25 72 36 69 47 C63 54 56 53 50 47 C44 54 36 54 31 47Z" fill="#E95B79" stroke="#A9435D" strokeWidth="2" strokeLinejoin="round" />
+      <Path d="M50 34 L50 47 M39 31 C38 39 42 45 47 48 M61 31 C62 39 58 45 53 48" fill="none" stroke="#F58CA0" strokeWidth="2.5" strokeLinecap="round" />
     </>
   );
 }

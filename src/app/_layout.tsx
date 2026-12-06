@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LanguageProvider } from '../locales/LanguageContext';
 import { ProgressProvider, useProgress } from '../storage/ProgressContext';
 import { GameAudioProvider } from '../audio/GameAudioContext';
+import OnboardingOverlay from '../components/OnboardingOverlay';
 
 export default function RootLayout() {
   return (
@@ -13,6 +14,7 @@ export default function RootLayout() {
           <GameAudioProvider>
             <ThemedStatusBar />
             <Stack screenOptions={{ headerShown: false }} />
+            <OnboardingOverlay />
           </GameAudioProvider>
         </LanguageProvider>
       </ProgressProvider>

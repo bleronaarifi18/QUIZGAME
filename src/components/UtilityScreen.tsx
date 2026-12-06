@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,8 +14,9 @@ import { radius, ThemeColors } from '../constants/theme';
 import { useThemedStyles } from '../theme/useThemeStyles';
 import { useLanguage } from '../locales/LanguageContext';
 import { useProgress } from '../storage/ProgressContext';
-import { NavigationKey, Sidebar, MobileDrawer } from './HomeScreen';
-import { GameKind } from '../storage/progress';
+import { DailyRewardClaim, GameKind, PlayerProgress } from '../storage/progress';
+import { DAILY_REWARD_XP, formatRewardCountdown, getDailyRewardStatus } from '../storage/dailyRewards';
+import { NavigationKey, Sidebar, MobileDrawer, Texts } from './HomeScreen';
 import BotanicalIllustration, { IllustrationKind } from './art/BotanicalIllustration';
 
 const gardenPlants: { id: string; cost: number; art: IllustrationKind }[] = [
@@ -45,13 +47,24 @@ export default function UtilityScreen() {
   const params = useLocalSearchParams<{ section?: string }>();
   const { width } = useWindowDimensions();
   const { language, setLanguage, t } = useLanguage();
-  const { progress, updateSettings, unlockPlant, unlockDecoration, resetProgress } = useProgress();
+  const { progress, updateSettings, unlockPlant, unlockDecoration, resetProgress, claimDailyReward, reopenOnboarding } = useProgress();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [now, setNow] = useState(0);
   const section = params.section ?? 'games';
   const isWide = width >= 900;
   const activeKey = isNavigationKey(section) ? section : 'games';
+
+  useEffect(() => {
+    if (section !== 'dailyRewards') return;
+    const firstTick = setTimeout(() => setNow(Date.now()), 0);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearTimeout(firstTick);
+      clearInterval(timer);
+    };
+  }, [section]);
 
   const showNotice = (message: string) => {
     setNotice(message);
@@ -92,6 +105,8 @@ export default function UtilityScreen() {
             </View>
           </>
         );
+      case 'dailyRewards':
+        return <DailyRewardsPage now={now} onClaim={claimDailyReward} progress={progress} t={t} />;
       case 'garden':
         return (
           <>
@@ -222,6 +237,12 @@ export default function UtilityScreen() {
                 <ChoicePill active={progress.gameMode === 'relax'} label={t.relaxed} onPress={() => updateSettings({ gameMode: 'relax' })} />
                 <ChoicePill active={progress.gameMode === 'challenge'} label={t.challengeMode} onPress={() => updateSettings({ gameMode: 'challenge' })} />
               </View>
+              <View style={styles.settingDivider} />
+              <Pressable accessibilityRole="button" onPress={reopenOnboarding} style={styles.tutorialButton}>
+                <Text style={styles.tutorialButtonIcon}>✦</Text>
+                <Text style={styles.tutorialButtonText}>{t.tutorial}</Text>
+                <Text style={styles.tutorialButtonArrow}>→</Text>
+              </Pressable>
             </View>
             <View style={styles.resetCard}>
               {!confirmReset ? (
@@ -277,6 +298,106 @@ export default function UtilityScreen() {
   );
 }
 
+function DailyRewardsPage({
+  now,
+  onClaim,
+  progress,
+  t,
+}: {
+  now: number;
+  onClaim: (now: number) => DailyRewardClaim | null;
+  progress: PlayerProgress;
+  t: Texts;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { language } = useLanguage();
+  const [latestClaim, setLatestClaim] = useState<DailyRewardClaim | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [rewardScale] = useState(() => new Animated.Value(1));
+  const status = getDailyRewardStatus(now, progress.dailyRewardLastClaimAt, progress.dailyRewardCycleDay);
+  const dayProgress = status.available ? status.nextDay - 1 : progress.dailyRewardCycleDay;
+
+  const claimReward = () => {
+    if (claiming || !status.available) return;
+    setClaiming(true);
+    const reward = onClaim(Date.now());
+    if (!reward) {
+      setClaiming(false);
+      return;
+    }
+    setLatestClaim(reward);
+    rewardScale.setValue(0.65);
+    Animated.sequence([
+      Animated.spring(rewardScale, { toValue: 1.2, useNativeDriver: true, speed: 18, bounciness: 8 }),
+      Animated.spring(rewardScale, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 5 }),
+    ]).start(() => setClaiming(false));
+  };
+
+  return (
+    <>
+      <PageHeading title={t.dailyRewards} subtitle={t.dailyRewardDescription} />
+      <View style={styles.rewardHero}>
+        <Animated.View style={[styles.rewardHeroIcon, { transform: [{ scale: rewardScale }] }]}>
+          <Text style={styles.rewardHeroEmoji}>{latestClaim ? '🌟' : '🎁'}</Text>
+        </Animated.View>
+        <Text style={styles.rewardDayTitle}>{t.rewardDay.replace('{day}', String(status.nextDay))}</Text>
+        <Text style={styles.rewardHeroDescription}>{latestClaim ? t.rewardClaimed : status.available ? t.rewardAvailable : t.rewardWait}</Text>
+        {!status.available && <Text accessibilityLiveRegion="polite" style={styles.rewardCountdown}>{formatRewardCountdown(status.remainingMs)}</Text>}
+        <Pressable
+          accessibilityRole="button"
+          disabled={!status.available || claiming}
+          onPress={claimReward}
+          style={({ pressed }) => [styles.rewardClaimButton, (!status.available || claiming) && styles.rewardClaimButtonDisabled, pressed && status.available && styles.rewardPressed]}
+        >
+          <Text style={styles.rewardClaimText}>
+            {status.available
+              ? t.rewardClaim.replace('{xp}', String(status.nextXp))
+              : `${t.rewardNext}  ·  ${status.nextXp} XP`}
+          </Text>
+        </Pressable>
+        <Text style={styles.rewardCycleNote}>{t.rewardCycle}</Text>
+      </View>
+
+      <Text style={styles.sectionTitle}>{t.rewardNext}</Text>
+      <View style={styles.rewardGrid}>
+        {DAILY_REWARD_XP.map((xp, index) => {
+          const day = index + 1;
+          const claimed = day <= dayProgress;
+          const current = day === status.nextDay;
+          return (
+            <View key={day} style={[styles.rewardDayCard, current && styles.rewardDayCardCurrent, claimed && styles.rewardDayCardClaimed]}>
+              <Text style={[styles.rewardSmallDay, current && styles.rewardCurrentText]}>{t.rewardDay.replace('{day}', String(day))}</Text>
+              <Text style={[styles.rewardDayXp, current && styles.rewardCurrentText]}>{xp} XP</Text>
+              {claimed && <Text style={styles.rewardCheck}>✓</Text>}
+            </View>
+          );
+        })}
+      </View>
+
+      <View style={styles.rewardHistoryHeader}>
+        <Text style={styles.sectionTitle}>{t.rewardHistory}</Text>
+        <Text style={styles.rewardTotal}>{t.rewardHistoryCount.replace('{count}', String(progress.dailyRewardClaimCount))}</Text>
+      </View>
+      <View style={styles.rewardHistoryCard}>
+        {progress.dailyRewardHistory.length === 0 ? (
+          <Text style={styles.rewardEmpty}>{t.rewardNoHistory}</Text>
+        ) : (
+          [...progress.dailyRewardHistory].reverse().slice(0, 8).map((claim, index) => (
+            <View key={`${claim.claimedAt}-${index}`} style={styles.rewardHistoryRow}>
+              <Text style={styles.rewardHistoryIcon}>✦</Text>
+              <Text style={styles.rewardHistoryDate}>
+                {new Date(claim.claimedAt).toLocaleDateString(language === 'sq' ? 'sq-AL' : 'en-US', { month: 'short', day: 'numeric' })}
+                {'  ·  '}{t.rewardDay.replace('{day}', String(claim.day))}
+              </Text>
+              <Text style={styles.rewardHistoryXp}>+{claim.xp} XP</Text>
+            </View>
+          ))
+        )}
+      </View>
+    </>
+  );
+}
+
 function isNavigationKey(key: string): key is NavigationKey {
   return ['home', 'levels', 'games', 'dailyMind', 'garden', 'statistics', 'profile', 'settings'].includes(key);
 }
@@ -305,7 +426,7 @@ function MetricCard({ icon, label, value }: { icon: string; label: string; value
 
 function ChoiceButton({ active, onPress }: { active: boolean; onPress: () => void }) {
   const styles = useThemedStyles(createStyles);
-  return <Pressable accessibilityRole="radio" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.choiceOuter, active && styles.choiceOuterActive]}><View style={active && styles.choiceInner} /></Pressable>;
+  return <Pressable accessibilityRole="radio" accessibilityState={{ selected: active }} hitSlop={12} onPress={onPress} style={[styles.choiceOuter, active && styles.choiceOuterActive]}><View style={active && styles.choiceInner} /></Pressable>;
 }
 
 function ChoicePill({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {
@@ -345,7 +466,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pageTitle: { color: colors.ink, fontSize: 29, fontWeight: '800', marginTop: 6 },
   pageSubtitle: { color: colors.muted, fontSize: 12, marginTop: 5 },
   gameList: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  gameCard: { width: '48%', minHeight: 140, padding: 17, borderRadius: radius.medium, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, justifyContent: 'space-between' },
+  gameCard: { flexGrow: 1, flexBasis: '44%', minWidth: 140, minHeight: 140, padding: 17, borderRadius: radius.medium, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, justifyContent: 'space-between' },
   gameSymbol: { fontSize: 54, lineHeight: 64 },
   gameIcon: { fontSize: 32 },
   gameTitle: { color: colors.ink, fontSize: 13, fontWeight: '800', marginTop: 12 },
@@ -362,7 +483,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   plantCard: { flexGrow: 1, flexBasis: '22%', minHeight: 135, padding: 12, borderRadius: 17, alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
   plantIcon: { fontSize: 35 },
   plantCost: { color: colors.muted, fontSize: 10, fontWeight: '700' },
-  smallAction: { minWidth: 68, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.forest },
+  smallAction: { minWidth: 68, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.forest },
   disabledAction: { backgroundColor: colors.sageLight },
   smallActionText: { color: colors.white, fontSize: 9, fontWeight: '800' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
@@ -392,12 +513,43 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   toggleOn: { backgroundColor: '#1A8F64' },
   toggleKnob: { width: 19, height: 19, borderRadius: 10, backgroundColor: colors.white },
   toggleKnobOn: { alignSelf: 'flex-end' },
-  modeRow: { flexDirection: 'row', gap: 9, marginTop: 10 },
-  choicePill: { flex: 1, minHeight: 39, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardSoft },
+  modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: 10 },
+  tutorialButton: { minHeight: 50, paddingHorizontal: 12, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.greenSoft },
+  tutorialButtonIcon: { color: colors.gold, fontSize: 18 },
+  tutorialButtonText: { flex: 1, color: colors.forest, fontSize: 13, fontWeight: '800' },
+  tutorialButtonArrow: { color: colors.forest, fontSize: 18, fontWeight: '800' },
+  choicePill: { flexGrow: 1, flexBasis: '45%', minWidth: 105, minHeight: 44, paddingHorizontal: 8, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardSoft },
   choicePillActive: { backgroundColor: colors.greenSoft, borderWidth: 1, borderColor: colors.sage },
   choicePillText: { color: colors.muted, fontSize: 10, fontWeight: '700' },
   choicePillTextActive: { color: colors.forest, fontWeight: '900' },
   resetCard: { marginTop: 15, padding: 15, borderRadius: radius.medium, backgroundColor: colors.peachSoft },
+  rewardHero: { paddingHorizontal: 20, paddingVertical: 24, alignItems: 'center', borderRadius: radius.large, backgroundColor: colors.greenSoft, borderWidth: 1, borderColor: colors.line, marginBottom: 22 },
+  rewardHeroIcon: { width: 88, height: 88, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper, marginBottom: 13 },
+  rewardHeroEmoji: { fontSize: 45 },
+  rewardDayTitle: { color: colors.ink, fontSize: 22, lineHeight: 28, fontWeight: '900', textAlign: 'center' },
+  rewardHeroDescription: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 6 },
+  rewardCountdown: { color: colors.forest, fontSize: 25, fontWeight: '900', fontVariant: ['tabular-nums'], marginTop: 7 },
+  rewardClaimButton: { minHeight: 52, minWidth: 190, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.forest, marginTop: 17 },
+  rewardClaimButtonDisabled: { backgroundColor: colors.sageLight },
+  rewardClaimText: { color: colors.primaryText, fontSize: 14, fontWeight: '900' },
+  rewardPressed: { opacity: 0.82, transform: [{ scale: 0.98 }] },
+  rewardCycleNote: { color: colors.muted, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 12 },
+  rewardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 22 },
+  rewardDayCard: { flexGrow: 1, flexBasis: '27%', minWidth: 88, minHeight: 78, padding: 10, borderRadius: 16, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  rewardDayCardCurrent: { backgroundColor: colors.goldSoft, borderColor: colors.gold, borderWidth: 2 },
+  rewardDayCardClaimed: { backgroundColor: colors.greenSoft },
+  rewardSmallDay: { color: colors.muted, fontSize: 10, lineHeight: 14, fontWeight: '700', textAlign: 'center' },
+  rewardDayXp: { color: colors.forest, fontSize: 14, fontWeight: '900', marginTop: 5 },
+  rewardCurrentText: { color: colors.forest },
+  rewardCheck: { position: 'absolute', top: 5, right: 8, color: colors.forest, fontSize: 11, fontWeight: '900' },
+  rewardHistoryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
+  rewardTotal: { color: colors.muted, fontSize: 11, fontWeight: '700' },
+  rewardHistoryCard: { paddingHorizontal: 14, borderRadius: radius.medium, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
+  rewardEmpty: { color: colors.muted, fontSize: 13, paddingVertical: 18, textAlign: 'center' },
+  rewardHistoryRow: { minHeight: 51, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: 1, borderBottomColor: colors.line },
+  rewardHistoryIcon: { color: colors.gold, fontSize: 17 },
+  rewardHistoryDate: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '700' },
+  rewardHistoryXp: { color: colors.forest, fontSize: 12, fontWeight: '900' },
   resetButton: { minHeight: 40, borderRadius: radius.pill, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DD7866' },
   resetButtonText: { color: colors.white, fontSize: 11, fontWeight: '800' },
   resetQuestion: { color: colors.ink, fontSize: 12, fontWeight: '800', marginBottom: 12 },

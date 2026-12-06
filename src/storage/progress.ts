@@ -4,6 +4,7 @@ import { ThemeMode } from '../constants/theme';
 export type GameKind = 'memory' | 'pattern' | 'focus' | 'market' | 'shapes' | 'daily';
 export type GameMode = 'relax' | 'challenge';
 export type LevelResult = { score: number; stars: number };
+export type DailyRewardClaim = { day: number; xp: number; claimedAt: number };
 
 export type PlayerProgress = {
   xp: number;
@@ -21,6 +22,11 @@ export type PlayerProgress = {
   musicEnabled: boolean;
   gameMode: GameMode;
   themeMode: ThemeMode;
+  onboardingCompleted: boolean;
+  dailyRewardLastClaimAt: number | null;
+  dailyRewardCycleDay: number;
+  dailyRewardClaimCount: number;
+  dailyRewardHistory: DailyRewardClaim[];
 };
 
 const STORAGE_KEY = 'mindora.progress.v1';
@@ -41,6 +47,11 @@ export const initialProgress: PlayerProgress = {
   musicEnabled: true,
   gameMode: 'relax',
   themeMode: 'light',
+  onboardingCompleted: false,
+  dailyRewardLastClaimAt: null,
+  dailyRewardCycleDay: 0,
+  dailyRewardClaimCount: 0,
+  dailyRewardHistory: [],
 };
 
 export async function loadProgress(): Promise<PlayerProgress> {
@@ -51,6 +62,12 @@ export async function loadProgress(): Promise<PlayerProgress> {
     return {
       ...initialProgress,
       ...savedProgress,
+      // Existing players skip first-launch onboarding; new installations still see it.
+      onboardingCompleted: savedProgress.onboardingCompleted ?? true,
+      dailyRewardLastClaimAt: savedProgress.dailyRewardLastClaimAt ?? null,
+      dailyRewardCycleDay: savedProgress.dailyRewardCycleDay ?? 0,
+      dailyRewardClaimCount: savedProgress.dailyRewardClaimCount ?? 0,
+      dailyRewardHistory: savedProgress.dailyRewardHistory ?? [],
       ownedDecorations: savedProgress.ownedDecorations ?? [],
       completedLevelIds: savedProgress.completedLevelIds ?? [],
       levelResults: savedProgress.levelResults ?? {},

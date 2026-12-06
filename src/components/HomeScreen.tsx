@@ -151,6 +151,10 @@ export default function HomeScreen() {
                     onStart={() => router.push({ pathname: '/game/[type]', params: { type: 'daily' } })}
                     t={t}
                   />
+                  <DailyGiftCard
+                    onPress={() => router.push({ pathname: '/[section]', params: { section: 'dailyRewards' } })}
+                    t={t}
+                  />
                 </View>
 
                 <View style={styles.secondaryColumn}>
@@ -408,6 +412,20 @@ function DailyCard({ compact, onStart, t }: { compact: boolean; onStart: () => v
   );
 }
 
+function DailyGiftCard({ onPress, t }: { onPress: () => void; t: Texts }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.dailyGiftCard, pressed && styles.pressed]}>
+      <View style={styles.dailyGiftIcon}><Text style={styles.dailyGiftEmoji}>🎁</Text></View>
+      <View style={styles.dailyGiftCopy}>
+        <Text style={styles.dailyGiftTitle}>{t.dailyRewards}</Text>
+        <Text style={styles.dailyGiftDescription}>{t.dailyRewardDescription}</Text>
+      </View>
+      <Text style={styles.dailyGiftArrow}>→</Text>
+    </Pressable>
+  );
+}
+
 function SectionTitle({ title }: { title: string }) {
   const styles = useThemedStyles(createStyles);
   return (
@@ -530,6 +548,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dailyDescription: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 3, maxWidth: 260 },
   dailyButton: { alignSelf: 'flex-start', backgroundColor: colors.sageLight, paddingHorizontal: 13, paddingVertical: 9, borderRadius: radius.pill, marginTop: 11 },
   dailyButtonText: { color: colors.forest, fontSize: 10, fontWeight: '800' },
+  dailyGiftCard: { minHeight: 76, borderRadius: radius.medium, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dailyGiftIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
+  dailyGiftEmoji: { fontSize: 24 },
+  dailyGiftCopy: { flex: 1 },
+  dailyGiftTitle: { color: colors.ink, fontSize: 13, fontWeight: '900' },
+  dailyGiftDescription: { color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 3 },
+  dailyGiftArrow: { color: colors.forest, fontSize: 19, fontWeight: '900' },
   brainArt: { width: 74, height: 90, alignItems: 'center', justifyContent: 'center', marginLeft: 1 },
   brainEmoji: { fontSize: 43 },
   sunEmoji: { position: 'absolute', top: 0, right: 5, color: colors.gold, fontSize: 20 },

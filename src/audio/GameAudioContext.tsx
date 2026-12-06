@@ -11,7 +11,7 @@ export function GameAudioProvider({ children }: { children: ReactNode }) {
   const { progress } = useProgress();
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const musicPlayer = useAudioPlaylist({
-    sources: [require('../../assets/audio/garden-loop.wav')],
+    sources: [require('../../assets/audio/garden-ambience.wav')],
     loop: 'single',
   });
   const tapPlayer = useAudioPlayer(require('../../assets/audio/tap.wav'));

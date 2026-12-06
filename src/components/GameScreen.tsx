@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +22,7 @@ const dailyOrder: GameKind[] = ['memory', 'pattern', 'focus'];
 const memoryDeck: IllustrationKind[] = [
   'leaf', 'flower', 'mushroom', 'crystal', 'ladybug',
   'daily', 'pattern', 'focus', 'memory', 'bugAlt',
+  'butterfly', 'acorn', 'bee', 'tulip',
 ];
 const patternPuzzles = [
   { sequence: [2, 4, 8, 16], choices: [24, 30, 32], answer: 32, explanation: 'patternExplanation' },
@@ -38,6 +40,21 @@ const patternPuzzles = [
   { sequence: [81, 27, 9, 3], choices: [1, 2, 0], answer: 1, explanation: 'patternDivideThree' },
   { sequence: [2, 3, 5, 8], choices: [11, 12, 13], answer: 13, explanation: 'patternFibonacci' },
   { sequence: [2, 6, 18, 54], choices: [108, 162, 216], answer: 162, explanation: 'patternMultiplyThree' },
+  { sequence: [11, 22, 44, 88], choices: [166, 176, 188], answer: 176, explanation: 'patternDoubleHigher' },
+  { sequence: [25, 36, 49, 64], choices: [72, 81, 100], answer: 81, explanation: 'patternSquaresHigher' },
+  { sequence: [11, 13, 17, 19], choices: [21, 23, 25], answer: 23, explanation: 'patternPrimesHigher' },
+  { sequence: [1, 3, 6, 10, 15], choices: [20, 21, 22], answer: 21, explanation: 'patternTriangularHigher' },
+  { sequence: [3, 9, 27, 81], choices: [162, 243, 324], answer: 243, explanation: 'patternMultiplyThreeHigher' },
+  { sequence: [3, 5, 8, 13, 21], choices: [32, 34, 36], answer: 34, explanation: 'patternFibonacciHigher' },
+  { sequence: [5, 9, 17, 33], choices: [49, 65, 67], answer: 65, explanation: 'patternDoubleMinusOne' },
+  { sequence: [100, 90, 75, 55], choices: [25, 30, 35], answer: 30, explanation: 'patternGrowingSubtract' },
+  { sequence: [1, 2, 6, 24], choices: [96, 120, 144], answer: 120, explanation: 'patternFactorial' },
+  { sequence: [2, 6, 12, 20, 30], choices: [40, 42, 44], answer: 42, explanation: 'patternGrowingEvenSteps' },
+  { sequence: [64, 32, 16, 8], choices: [2, 4, 6], answer: 4, explanation: 'patternHalves' },
+  { sequence: [2, 5, 10, 17, 26], choices: [35, 37, 39], answer: 37, explanation: 'patternSquaresPlusOne' },
+  { sequence: [1, 4, 10, 20, 35], choices: [49, 54, 56], answer: 56, explanation: 'patternGrowingSubtract' },
+  { sequence: [7, 14, 28, 56], choices: [98, 112, 120], answer: 112, explanation: 'patternDoubleHigher' },
+  { sequence: [4, 7, 13, 25], choices: [45, 49, 51], answer: 49, explanation: 'patternDoubleMinusOne' },
 ] as const;
 
 type ShapeToken = { glyph: string; color: string };
@@ -58,9 +75,19 @@ const shapePuzzles: ShapePuzzle[] = [
   { sequence: [shapeToken('◆', '#4D83C7'), shapeToken('■', '#D94C56'), shapeToken('▲', '#43845A'), shapeToken('◆', '#4D83C7'), shapeToken('■', '#D94C56')], choices: [shapeToken('▲', '#43845A'), shapeToken('●', '#D49A35'), shapeToken('★', '#9A68C7')], answer: shapeToken('▲', '#43845A') },
   { sequence: [shapeToken('▲', '#43845A'), shapeToken('▲', '#4D83C7'), shapeToken('■', '#43845A'), shapeToken('■', '#4D83C7')], choices: [shapeToken('●', '#43845A'), shapeToken('▲', '#43845A'), shapeToken('■', '#43845A')], answer: shapeToken('●', '#43845A') },
   { sequence: [shapeToken('●', '#D94C56'), shapeToken('▲', '#4D83C7'), shapeToken('■', '#43845A'), shapeToken('●', '#D94C56'), shapeToken('▲', '#4D83C7')], choices: [shapeToken('■', '#43845A'), shapeToken('◆', '#9A68C7'), shapeToken('★', '#D49A35')], answer: shapeToken('■', '#43845A') },
+  { sequence: [shapeToken('◆', '#4D83C7'), shapeToken('●', '#D94C56'), shapeToken('◆', '#4D83C7'), shapeToken('●', '#D94C56')], choices: [shapeToken('◆', '#4D83C7'), shapeToken('▲', '#43845A'), shapeToken('■', '#D49A35')], answer: shapeToken('◆', '#4D83C7') },
+  { sequence: [shapeToken('★', '#D49A35'), shapeToken('◆', '#9A68C7'), shapeToken('▲', '#43845A'), shapeToken('★', '#D49A35'), shapeToken('◆', '#9A68C7')], choices: [shapeToken('▲', '#43845A'), shapeToken('●', '#D94C56'), shapeToken('■', '#4D83C7')], answer: shapeToken('▲', '#43845A') },
+  { sequence: [shapeToken('●', '#D94C56'), shapeToken('▲', '#D94C56'), shapeToken('■', '#4D83C7'), shapeToken('●', '#D94C56'), shapeToken('▲', '#D94C56')], choices: [shapeToken('■', '#4D83C7'), shapeToken('◆', '#43845A'), shapeToken('★', '#9A68C7')], answer: shapeToken('■', '#4D83C7') },
+  { sequence: [shapeToken('●', '#4D83C7'), shapeToken('▲', '#43845A'), shapeToken('■', '#D49A35'), shapeToken('◆', '#9A68C7')], choices: [shapeToken('●', '#4D83C7'), shapeToken('▲', '#D94C56'), shapeToken('★', '#D49A35')], answer: shapeToken('●', '#4D83C7') },
+  { sequence: [shapeToken('●', '#D94C56'), shapeToken('●', '#43845A'), shapeToken('▲', '#D94C56'), shapeToken('▲', '#43845A')], choices: [shapeToken('■', '#D94C56'), shapeToken('●', '#43845A'), shapeToken('◆', '#4D83C7')], answer: shapeToken('■', '#D94C56') },
+  { sequence: [shapeToken('●', '#D94C56'), shapeToken('▲', '#4D83C7'), shapeToken('■', '#43845A'), shapeToken('●', '#4D83C7'), shapeToken('▲', '#D94C56')], choices: [shapeToken('■', '#4D83C7'), shapeToken('◆', '#9A68C7'), shapeToken('★', '#D49A35')], answer: shapeToken('■', '#4D83C7') },
+  { sequence: [shapeToken('●', '#D49A35'), shapeToken('■', '#D94C56'), shapeToken('●', '#4D83C7'), shapeToken('■', '#43845A'), shapeToken('●', '#9A68C7')], choices: [shapeToken('■', '#D49A35'), shapeToken('◆', '#4D83C7'), shapeToken('★', '#43845A')], answer: shapeToken('■', '#D49A35') },
+  { sequence: [shapeToken('▲', '#43845A'), shapeToken('◆', '#4D83C7'), shapeToken('★', '#D49A35'), shapeToken('▲', '#43845A'), shapeToken('◆', '#4D83C7'), shapeToken('★', '#D49A35')], choices: [shapeToken('▲', '#43845A'), shapeToken('■', '#D94C56'), shapeToken('●', '#9A68C7')], answer: shapeToken('▲', '#43845A') },
+  { sequence: [shapeToken('■', '#D94C56'), shapeToken('■', '#4D83C7'), shapeToken('◆', '#D94C56'), shapeToken('◆', '#4D83C7'), shapeToken('★', '#D94C56')], choices: [shapeToken('★', '#4D83C7'), shapeToken('●', '#43845A'), shapeToken('▲', '#9A68C7')], answer: shapeToken('★', '#4D83C7') },
+  { sequence: [shapeToken('●', '#D94C56'), shapeToken('■', '#D94C56'), shapeToken('●', '#4D83C7'), shapeToken('■', '#4D83C7'), shapeToken('●', '#D49A35')], choices: [shapeToken('■', '#D49A35'), shapeToken('◆', '#43845A'), shapeToken('★', '#9A68C7')], answer: shapeToken('■', '#D49A35') },
 ];
 
-type GameResult = { score: number; stars: number; dailyFinal: boolean; failed?: boolean; bonusAwarded?: boolean };
+type GameResult = { score: number; stars: number; dailyFinal: boolean; failed?: boolean; bonusAwarded?: boolean; newRecord?: boolean; levelUnlocked?: boolean };
 
 export default function GameScreen() {
   const styles = useThemedStyles(createStyles);
@@ -74,7 +101,7 @@ export default function GameScreen() {
   const game: GameKind = requestedGame === 'pattern' || requestedGame === 'focus' || requestedGame === 'market' || requestedGame === 'shapes' || requestedGame === 'daily'
     ? requestedGame
     : 'memory';
-  const levelNumber = Math.min(40, Math.max(1, Number.parseInt(params.level ?? '1', 10) || 1));
+  const levelNumber = Math.min(60, Math.max(1, Number.parseInt(params.level ?? '1', 10) || 1));
   const levelId = game === 'daily' ? undefined : params.levelId;
   const [dailyStep, setDailyStep] = useState(0);
   const [dailyScore, setDailyScore] = useState(0);
@@ -109,10 +136,12 @@ export default function GameScreen() {
     playEffect('complete');
     const timeBonus = progress.gameMode === 'challenge' ? Math.floor(secondsRemaining / 2) : 0;
     const finalScore = score + timeBonus;
+    const newRecord = finalScore > (progress.bestScores[activeGame] ?? 0);
+    const levelUnlocked = Boolean(levelId && !progress.completedLevelIds.includes(levelId) && levelNumber < 60);
     completeGame(activeGame, finalScore, stars, levelId);
     if (game === 'daily' && dailyStep < dailyOrder.length - 1) {
       setDailyScore((previous) => previous + finalScore);
-      setResult({ score: finalScore, stars, dailyFinal: false });
+      setResult({ score: finalScore, stars, dailyFinal: false, newRecord });
       return;
     }
     if (game === 'daily') {
@@ -123,10 +152,11 @@ export default function GameScreen() {
         stars: stars + (bonusAwarded ? 1 : 0),
         dailyFinal: true,
         bonusAwarded,
+        newRecord,
       });
       return;
     }
-    setResult({ score: finalScore, stars, dailyFinal: true });
+    setResult({ score: finalScore, stars, dailyFinal: true, newRecord, levelUnlocked });
   };
 
   const retryCurrentGame = () => {
@@ -175,7 +205,7 @@ export default function GameScreen() {
 
           {result ? (
             <View style={styles.resultCard}>
-              <Text style={styles.resultPlant}>{result.failed ? '⏱' : result.dailyFinal ? '🌷' : '✨'}</Text>
+              <ResultCelebration failed={Boolean(result.failed)} stars={result.stars} />
               <Text style={styles.resultTitle}>
                 {result.failed
                   ? t.timeUp
@@ -183,8 +213,10 @@ export default function GameScreen() {
                     ? result.bonusAwarded ? t.dailyBonus : t.dailyAlreadyComplete
                     : t.earned}
               </Text>
-              <Text style={styles.resultScore}>+{result.score} {t.pointsWord}</Text>
-              {result.stars > 0 && <Text style={styles.resultStars}>{'★'.repeat(result.stars)}  +{result.stars} {t.starsWord}</Text>}
+              <AnimatedScore score={result.score} pointsWord={t.pointsWord} />
+              {result.stars > 0 && <AnimatedStars count={result.stars} label={t.starsWord} />}
+              {result.newRecord && !result.failed && <AnimatedNotice icon="🏆" message={t.newRecord} style={styles.recordCelebration} />}
+              {result.levelUnlocked && !result.failed && <AnimatedNotice icon="🔓" message={t.levelUnlocked} style={styles.levelUnlockCelebration} />}
               <Pressable onPress={result.failed ? retryCurrentGame : continueAfterResult} style={styles.primaryButton}>
                 <Text style={styles.primaryButtonText}>
                   {result.failed ? t.retry : game === 'daily' && !result.dailyFinal ? t.continueDaily : levelId ? t.backToLevels : t.returnHome}  →
@@ -206,6 +238,63 @@ export default function GameScreen() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+function ResultCelebration({ failed, stars }: { failed: boolean; stars: number }) {
+  const styles = useThemedStyles(createStyles);
+  const [scale] = useState(() => new Animated.Value(0.7));
+
+  useEffect(() => {
+    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 9 }).start();
+  }, [scale]);
+
+  return (
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Text style={styles.resultPlant}>{failed ? '⏱' : stars >= 3 ? '🌟' : '🌷'}</Text>
+    </Animated.View>
+  );
+}
+
+function AnimatedScore({ score, pointsWord }: { score: number; pointsWord: string }) {
+  const styles = useThemedStyles(createStyles);
+  const [value] = useState(() => new Animated.Value(0));
+  const [displayScore, setDisplayScore] = useState(0);
+
+  useEffect(() => {
+    const listenerId = value.addListener(({ value: currentValue }) => setDisplayScore(Math.round(currentValue)));
+    value.setValue(0);
+    const animation = Animated.timing(value, { toValue: score, duration: 700, useNativeDriver: false });
+    animation.start();
+    return () => {
+      animation.stop();
+      value.removeListener(listenerId);
+    };
+  }, [score, value]);
+
+  return <Text style={styles.resultScore}>+{displayScore} {pointsWord}</Text>;
+}
+
+function AnimatedStars({ count, label }: { count: number; label: string }) {
+  const styles = useThemedStyles(createStyles);
+  const [scale] = useState(() => new Animated.Value(0.6));
+
+  useEffect(() => {
+    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 10 }).start();
+  }, [scale]);
+
+  return (
+    <Animated.Text style={[styles.resultStars, { transform: [{ scale }] }]}>
+      {'★'.repeat(count)}  +{count} {label}
+    </Animated.Text>
+  );
+}
+
+function AnimatedNotice({ icon, message, style }: { icon: string; message: string; style: object }) {
+  const [scale] = useState(() => new Animated.Value(0.8));
+  useEffect(() => {
+    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 15, bounciness: 8 }).start();
+  }, [scale]);
+  return <Animated.Text style={[style, { transform: [{ scale }] }]}>{icon}  {message}</Animated.Text>;
 }
 
 function MemoryGame({ onFinish, t, levelNumber, seed }: { onFinish: (score: number, stars: number) => void; t: (typeof import('../locales/translations').translations)['en']; levelNumber: number; seed?: number }) {
@@ -322,7 +411,10 @@ function MemoryGame({ onFinish, t, levelNumber, seed }: { onFinish: (score: numb
 function PatternGame({ onFinish, t, levelNumber, seed }: { onFinish: (score: number, stars: number) => void; t: (typeof import('../locales/translations').translations)['en']; levelNumber: number; seed?: number }) {
   const styles = useThemedStyles(createStyles);
   const { playEffect } = useGameAudio();
-  const puzzle = patternPuzzles[seed === undefined ? (levelNumber - 1) % patternPuzzles.length : seed % patternPuzzles.length];
+  const puzzleIndex = seed === undefined
+    ? levelNumber <= 40 ? (levelNumber - 1) % 15 : 15 + ((levelNumber - 41) % 15)
+    : seed % patternPuzzles.length;
+  const puzzle = patternPuzzles[puzzleIndex];
   const [answer, setAnswer] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [wrongAnswers, setWrongAnswers] = useState(0);
@@ -426,12 +518,14 @@ function MarketGame({ onFinish, t, levelNumber }: { onFinish: (score: number, st
 function ShapeGame({ onFinish, t, levelNumber, seed }: { onFinish: (score: number, stars: number) => void; t: (typeof import('../locales/translations').translations)['en']; levelNumber: number; seed?: number }) {
   const styles = useThemedStyles(createStyles);
   const { playEffect } = useGameAudio();
-  const puzzleIndex = seed === undefined ? (levelNumber - 1) % shapePuzzles.length : seed % shapePuzzles.length;
+  const puzzleIndex = seed === undefined
+    ? levelNumber <= 40 ? (levelNumber - 1) % 10 : 10 + ((levelNumber - 41) % 10)
+    : seed % shapePuzzles.length;
   const puzzle = shapePuzzles[puzzleIndex];
   const [choices] = useState(() => createShapeChoices(puzzle, levelNumber));
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [wrongAnswers, setWrongAnswers] = useState(0);
-  const isCorrect = selectedIndex !== null && sameShape(puzzle.choices[selectedIndex], puzzle.answer);
+  const isCorrect = selectedIndex !== null && sameShape(choices[selectedIndex], puzzle.answer);
 
   return (
     <>
@@ -510,7 +604,7 @@ function createMarketChallenge(levelNumber: number, t: (typeof import('../locale
       secondItem: itemNames[(levelNumber - 18) % itemNames.length],
     });
     explanation = formatMessage(t.marketBasketAnswer, { firstQuantity, firstPrice, secondQuantity, secondPrice, answer });
-  } else {
+  } else if (levelNumber <= 40) {
     const quantity = 5 + ((levelNumber - 31) % 5);
     const price = 5 + ((levelNumber - 31) % 8);
     const item = itemNames[(levelNumber - 31) % itemNames.length];
@@ -519,6 +613,35 @@ function createMarketChallenge(levelNumber: number, t: (typeof import('../locale
     answer = paid - total;
     question = formatMessage(t.marketChangeQuestion, { quantity, item, price, paid });
     explanation = formatMessage(t.marketChangeAnswer, { paid, quantity, price, answer });
+  } else if (levelNumber <= 50) {
+    const firstQuantity = 3 + ((levelNumber - 41) % 4);
+    const firstPrice = 5 + ((levelNumber - 41) % 8);
+    const secondQuantity = 2 + ((levelNumber - 41) % 5);
+    const secondPrice = 7 + ((levelNumber - 41) % 6);
+    const thirdQuantity = 1 + ((levelNumber - 41) % 3);
+    const thirdPrice = 8 + ((levelNumber - 41) % 7);
+    answer = firstQuantity * firstPrice + secondQuantity * secondPrice + thirdQuantity * thirdPrice;
+    question = formatMessage(t.marketThreeItemsQuestion, {
+      firstQuantity,
+      firstItem: itemNames[(levelNumber - 41) % itemNames.length],
+      firstPrice,
+      secondQuantity,
+      secondItem: itemNames[(levelNumber - 39) % itemNames.length],
+      secondPrice,
+      thirdQuantity,
+      thirdItem: itemNames[(levelNumber - 37) % itemNames.length],
+      thirdPrice,
+    });
+    explanation = formatMessage(t.marketThreeItemsAnswer, { firstQuantity, firstPrice, secondQuantity, secondPrice, thirdQuantity, thirdPrice, answer });
+  } else {
+    const quantity = 5 + ((levelNumber - 51) % 6);
+    const price = 8 + ((levelNumber - 51) % 7) * 4;
+    const total = quantity * price;
+    const discount = total / 4;
+    answer = total - discount;
+    const item = itemNames[(levelNumber - 51) % itemNames.length];
+    question = formatMessage(t.marketDiscountQuestion, { quantity, item, price, total });
+    explanation = formatMessage(t.marketDiscountAnswer, { total, discount, answer });
   }
 
   return { answer, question, explanation, choices: createNumberChoices(answer) };
@@ -557,21 +680,30 @@ function FocusGame({ onFinish, t, levelNumber, seed }: { onFinish: (score: numbe
   const styles = useThemedStyles(createStyles);
   const { playEffect } = useGameAudio();
   const itemCount = getFocusItemCount(levelNumber);
-  const [differentBug] = useState(() => seed === undefined ? Math.floor(Math.random() * itemCount) : seed % itemCount);
+  const targetCount = levelNumber >= 51 ? 2 : 1;
+  const [differentBugs] = useState(() => shuffle(Array.from({ length: itemCount }, (_, index) => index), seed).slice(0, targetCount));
+  const [foundBugs, setFoundBugs] = useState<number[]>([]);
   const [message, setMessage] = useState('');
   const [wrongTaps, setWrongTaps] = useState(0);
 
   return (
     <>
-      <Text style={styles.instruction}>{t.focusQuestion}</Text>
+      <Text style={styles.instruction}>{targetCount === 2 ? t.focusFindTwo : t.focusQuestion}</Text>
       <View style={styles.focusGrid}>
         {Array.from({ length: itemCount }, (_, index) => (
           <Pressable
             key={index}
             onPress={() => {
-              if (index === differentBug) {
+              if (foundBugs.includes(index)) return;
+              if (differentBugs.includes(index)) {
                 playEffect('match');
-                onFinish(Math.max(50, 100 - wrongTaps * 10), wrongTaps === 0 ? 3 : wrongTaps < 3 ? 2 : 1);
+                const nextFoundBugs = [...foundBugs, index];
+                setFoundBugs(nextFoundBugs);
+                if (nextFoundBugs.length === targetCount) {
+                  onFinish(Math.max(50, 110 - wrongTaps * 10), wrongTaps === 0 ? 3 : wrongTaps < 3 ? 2 : 1);
+                } else {
+                  setMessage(t.focusOneFound);
+                }
               } else {
                 playEffect('miss');
                 setWrongTaps((count) => count + 1);
@@ -581,7 +713,7 @@ function FocusGame({ onFinish, t, levelNumber, seed }: { onFinish: (score: numbe
             style={styles.bugTile}
           >
             <BotanicalIllustration
-              kind={index === differentBug ? 'bugAlt' : 'ladybug'}
+              kind={differentBugs.includes(index) ? 'bugAlt' : 'ladybug'}
               size={48}
               showBackdrop={false}
             />
@@ -644,7 +776,7 @@ function getLocalDateKey() {
 }
 
 function getMemoryPairCount(levelNumber: number) {
-  return Math.min(10, 4 + Math.floor((levelNumber - 1) / 4));
+  return Math.min(14, 4 + Math.floor((levelNumber - 1) / 4));
 }
 
 function getFocusItemCount(levelNumber: number) {
@@ -653,8 +785,8 @@ function getFocusItemCount(levelNumber: number) {
 
 function getChallengeDuration(game: GameKind, levelNumber: number) {
   if (game === 'memory') return Math.max(50, 100 - getMemoryPairCount(levelNumber) * 5);
-  if (game === 'pattern') return Math.max(20, 42 - Math.floor((levelNumber - 1) / 5) * 4);
-  return Math.max(18, 32 - Math.floor((levelNumber - 1) / 5) * 3);
+  if (game === 'pattern') return Math.max(16, 42 - Math.floor((levelNumber - 1) / 5) * 4);
+  return Math.max(14, 32 - Math.floor((levelNumber - 1) / 5) * 3);
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
@@ -720,6 +852,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   resultTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' },
   resultScore: { color: colors.forest, fontSize: 26, fontWeight: '900', marginTop: 8 },
   resultStars: { color: colors.gold, fontSize: 13, fontWeight: '800', marginTop: 6 },
+  recordCelebration: { color: colors.forest, backgroundColor: colors.goldSoft, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, fontSize: 12, fontWeight: '900', textAlign: 'center', marginTop: 11, overflow: 'hidden' },
+  levelUnlockCelebration: { color: colors.forest, backgroundColor: colors.cardSoft, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, fontSize: 12, fontWeight: '900', textAlign: 'center', marginTop: 8, overflow: 'hidden' },
   dailySteps: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 18 },
   dailyStep: { width: 25, height: 25, borderRadius: 13, backgroundColor: '#E7E3D7', alignItems: 'center', justifyContent: 'center' },
   dailyStepActive: { backgroundColor: colors.forest },

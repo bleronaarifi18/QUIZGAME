@@ -67,6 +67,10 @@ export default function LevelsScreen() {
     { id: 6, title: t.mushroomGrove, description: t.mushroomGroveDescription, illustration: 'mushroom', locked: !progress.completedLevelIds.includes(`${selectedGame}-${25}`) },
     { id: 7, title: t.crystalCreek, description: t.crystalCreekDescription, illustration: 'crystal', locked: !progress.completedLevelIds.includes(`${selectedGame}-${30}`) },
     { id: 8, title: t.evergreenSummit, description: t.evergreenSummitDescription, illustration: 'garden', locked: !progress.completedLevelIds.includes(`${selectedGame}-${35}`) },
+    { id: 9, title: t.starfallMeadow, description: t.starfallMeadowDescription, illustration: 'daily', locked: !progress.completedLevelIds.includes(`${selectedGame}-${40}`) },
+    { id: 10, title: t.hiddenGlen, description: t.hiddenGlenDescription, illustration: 'leaf', locked: !progress.completedLevelIds.includes(`${selectedGame}-${45}`) },
+    { id: 11, title: t.twilightCanopy, description: t.twilightCanopyDescription, illustration: 'flower', locked: !progress.completedLevelIds.includes(`${selectedGame}-${50}`) },
+    { id: 12, title: t.finalBloom, description: t.finalBloomDescription, illustration: 'crystal', locked: !progress.completedLevelIds.includes(`${selectedGame}-${55}`) },
   ];
 
   const chooseChapter = (chapter: Chapter) => {
